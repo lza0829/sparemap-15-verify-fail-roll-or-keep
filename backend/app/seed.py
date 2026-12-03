@@ -51,7 +51,8 @@ def seed_if_empty() -> None:
         if count:
             conn.commit()
             return
-        _fill_media(conn, "主存卡", 12, 4, "是", 2)
+        # 主卡 16 数据块（含链退主线逻辑号 12/13，及单迁15甲的 15）+ 6 备块。
+        _fill_media(conn, "主存卡", 16, 6, "是", 2)
         _fill_media(conn, "副卡", 8, 3, "否", None)
         conn.execute(
             "INSERT INTO block_rules(pick, exhausted, soft_limit, scrub, wear_limit) VALUES (?,?,?,?,?)",

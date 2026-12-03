@@ -168,6 +168,10 @@ def read_lba(conn, lba: int, soft: bool = False) -> dict:
 
 
 def write_lba(conn, lba: int, payload: str, cut: bool) -> dict:
+    # 链回退事务持锁期间，普通读写路径禁止夹带写映射/备块/迁迹。
+    from app.services.chain import assert_no_write_while_locked
+    assert_no_write_while_locked(conn, "map_rows")
+    assert_no_write_while_locked(conn, "blocks")
     media = media_one(conn)
     if media["frozen"] == "是" and not cut:
         mapped = map_of(conn, media["id"], lba)
@@ -260,6 +264,8 @@ def verify_readback(conn, lba: int) -> dict:
 
 
 def mark_bad(conn, phys_no: int) -> dict:
+    from app.services.chain import assert_no_write_while_locked
+    assert_no_write_while_locked(conn, "blocks")
     media = media_one(conn)
     block = block_at(conn, media["id"], phys_no)
     if block is None:
@@ -282,6 +288,8 @@ def clear_soft(conn, phys_no: int) -> dict:
 
 
 def set_frozen(conn, frozen: bool) -> dict:
+    from app.services.chain import assert_no_write_while_locked
+    assert_no_write_while_locked(conn, "map_rows")
     media = media_one(conn)
     conn.execute(
         "UPDATE media SET frozen=? WHERE id=?",
@@ -373,6 +381,8 @@ def list_erase(conn) -> list[dict]:
 
 
 def run_erase(conn, job_id: int) -> dict:
+    from app.services.chain import assert_no_write_while_locked
+    assert_no_write_while_locked(conn, "blocks")
     media = media_one(conn)
     job = conn.execute(
         "SELECT * FROM erase_jobs WHERE id=? AND media_id=?",
@@ -410,6 +420,8 @@ def list_verify(conn) -> list[dict]:
 
 
 def refresh_verify(conn) -> list[dict]:
+    from app.services.chain import assert_no_write_while_locked
+    assert_no_write_while_locked(conn, "verify_proj")
     media = media_one(conn)
     maps = list_map(conn)
     for row in maps:
